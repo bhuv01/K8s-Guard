@@ -1,0 +1,145 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: k8s-guard
+  namespace: monitoring
+  labels:
+    app: k8s-guard
+    version: "2.0"
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: k8s-guard
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app: k8s-guard
+    spec:
+      serviceAccountName: guard-sa
+      imagePullSecrets:
+        - name: []  # if you are using AWS ECR or another private registry, add your pull secret here.
+
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app: k8s-guard
+              topologyKey: kubernetes.io/hostname
+
+      tolerations:
+        - key: node.kubernetes.io/not-ready
+          operator: Exists
+          effect: NoExecute
+          tolerationSeconds: 30
+        - key: node.kubernetes.io/unreachable
+          operator: Exists
+          effect: NoExecute
+          tolerationSeconds: 30
+
+      terminationGracePeriodSeconds: 30
+
+      containers:
+        - name: guard
+          image: <yourdockerregistry>/guard:v1.0 
+          imagePullPolicy: Always
+
+          env:
+            # ── Slack ──────────────────────────────────────────────────────
+            - name: SLACK_WEBHOOK
+              valueFrom:
+                secretKeyRef:
+                  name: k8s-guard-secret
+                  key: slack-webhook
+
+            # ── Namespaces ─────────────────────────────────────────────────
+            - name: WATCH_NAMESPACES
+              value: "app-ns,db-ns" # Comma-separated list of namespaces to watch. Add according to your cluster. Leave empty to watch all namespaces.
+            - name: CLUSTER_NAME
+              value: "CLUSTER_NAME" # Used in alert messages. Set to your cluster name or leave empty.
+            - name: TERMINATING_SKIP_NAMESPACES
+              value: "kube-system,kube-public,monitoring"
+
+            # ── Leader election ────────────────────────────────────────────
+            - name: GUARD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: LEASE_NAME
+              value: "k8s-guard-leader"
+            - name: LEASE_DURATION
+              value: "15"
+            - name: LEASE_RENEW_DEADLINE
+              value: "10"
+            - name: LEASE_RETRY_PERIOD
+              value: "2"
+
+            # ── v1 tuning ──────────────────────────────────────────────────
+            - name: LOG_LEVEL
+              value: "INFO"
+            - name: LOOP_INTERVAL_SEC
+              value: "60"
+            - name: ALERT_TTL_SEC
+              value: "3600"
+            - name: CPU_THRESHOLD
+              value: "85"
+            - name: MEM_THRESHOLD_MI
+              value: "3000"
+            - name: POD_RESTART_THRESHOLD
+              value: "3"
+            - name: TERMINATING_GRACE_SEC
+              value: "120"
+            - name: PVC_PENDING_THRESHOLD_SEC
+              value: "120"
+
+            # ── v2: HPA ────────────────────────────────────────────────────
+            - name: HPA_ENABLED
+              value: "true"
+            - name: HPA_CPU_STUCK_THRESHOLD
+              value: "80"          # alert if CPU above this but HPA not scaling
+
+            # ── v2: Events ─────────────────────────────────────────────────
+            - name: EVENTS_ENABLED
+              value: "true"
+            - name: EVENT_WATCH_REASONS
+              value: "FailedMount,FailedScheduling,FailedCreate,BackOff,NodeNotReady,OOMKilling,Evicted,FailedAttachVolume"
+            - name: EVENT_LOOKBACK_SEC
+              value: "300"         # only alert on events < 5 min old
+
+            # ── v2: API Server health ──────────────────────────────────────
+            - name: APISERVER_ENABLED
+              value: "true"
+            - name: APISERVER_LATENCY_WARN_MS
+              value: "2000"        # alert if /healthz takes > 2000ms
+
+            # ── v2: Security ───────────────────────────────────────────────
+            - name: SECURITY_ENABLED
+              value: "true"
+            - name: APPROVED_REGISTRIES
+              value: "<yourdockerregistry>"  # Comma-separated. Leave empty to skip registry check.
+
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "256Mi"
+
+          livenessProbe:
+            exec:
+              command:
+                - python
+                - -c
+                - "import os; os.kill(1, 0)"
+            initialDelaySeconds: 15
+            periodSeconds: 30
+            failureThreshold: 3
+
+      restartPolicy: Always

@@ -1,0 +1,42 @@
+# ── TURN OFF ENTIRE CHECKS ─────────────────────────────────────────────────
+kubectl set env deployment/k8s-guard -n monitoring CHECK_NODES_ENABLED=false
+kubectl set env deployment/k8s-guard -n monitoring CHECK_PODS_ENABLED=false
+kubectl set env deployment/k8s-guard -n monitoring CHECK_TERMINATING_ENABLED=false
+kubectl set env deployment/k8s-guard -n monitoring CHECK_DEPLOYMENTS_ENABLED=false
+kubectl set env deployment/k8s-guard -n monitoring CHECK_STATEFULSETS_ENABLED=false
+kubectl set env deployment/k8s-guard -n monitoring CHECK_PVCS_ENABLED=false
+kubectl set env deployment/k8s-guard -n monitoring CHECK_JOBS_ENABLED=false
+kubectl set env deployment/k8s-guard -n monitoring CHECK_CRONJOBS_ENABLED=false
+kubectl set env deployment/k8s-guard -n monitoring CHECK_METRICS_ENABLED=false
+kubectl set env deployment/k8s-guard -n monitoring HPA_ENABLED=false
+kubectl set env deployment/k8s-guard -n monitoring EVENTS_ENABLED=false
+kubectl set env deployment/k8s-guard -n monitoring APISERVER_ENABLED=false
+kubectl set env deployment/k8s-guard -n monitoring SECURITY_ENABLED=false
+
+# ── HPA SUB-CONTROLS ───────────────────────────────────────────────────────
+kubectl set env deployment/k8s-guard -n monitoring HPA_CHECK_SCALE_FAILURE=false
+kubectl set env deployment/k8s-guard -n monitoring HPA_CHECK_MAX_REPLICAS=false
+kubectl set env deployment/k8s-guard -n monitoring HPA_CHECK_STUCK=false
+
+# ── API SERVER SUB-CONTROLS ────────────────────────────────────────────────
+kubectl set env deployment/k8s-guard -n monitoring APISERVER_CHECK_LATENCY=false
+kubectl set env deployment/k8s-guard -n monitoring APISERVER_CHECK_ETCD=false
+kubectl set env deployment/k8s-guard -n monitoring APISERVER_CHECK_COMPONENTS=false
+
+# ── SECURITY SUB-CONTROLS ──────────────────────────────────────────────────
+kubectl set env deployment/k8s-guard -n monitoring SECURITY_CHECK_ROOT=false
+kubectl set env deployment/k8s-guard -n monitoring SECURITY_CHECK_PRIVILEGED=false
+kubectl set env deployment/k8s-guard -n monitoring SECURITY_CHECK_LIMITS=false
+kubectl set env deployment/k8s-guard -n monitoring SECURITY_CHECK_REGISTRY=false
+kubectl set env deployment/k8s-guard -n monitoring SECURITY_CHECK_HOSTPATH=false
+
+# ── TUNE THRESHOLDS ────────────────────────────────────────────────────────
+kubectl set env deployment/k8s-guard -n monitoring CPU_THRESHOLD=90
+kubectl set env deployment/k8s-guard -n monitoring POD_RESTART_THRESHOLD=5
+kubectl set env deployment/k8s-guard -n monitoring ALERT_TTL_SEC=7200
+kubectl set env deployment/k8s-guard -n monitoring HPA_CPU_STUCK_THRESHOLD=75
+kubectl set env deployment/k8s-guard -n monitoring APISERVER_LATENCY_WARN_MS=3000
+kubectl set env deployment/k8s-guard -n monitoring EVENT_LOOKBACK_SEC=600
+
+# ── VERIFY ALL ENV VARS CURRENTLY SET ─────────────────────────────────────
+kubectl set env deployment/k8s-guard -n monitoring --list
